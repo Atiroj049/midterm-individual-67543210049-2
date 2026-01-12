@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <title>Library Management - Monolithic</title>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <style>
+        /* 🎨 CSS จากที่คุณส่งมา (เพื่อให้หน้าตาสวยเหมือนเดิม) */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; padding: 20px; }
+        .container { max-width: 1200px; margin: 0 auto; background: white; border-radius: 15px; padding: 30px; box-shadow: 0 10px 40px rgba(0,0,0,0.2); }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); justify-content: center; align-items: center; z-index: 1000; }
+        .modal-content { background: white; padding: 30px; border-radius: 15px; width: 500px; }
+        .book-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+        .book-card { background: white; border: 2px solid #e5e7eb; border-radius: 12px; padding: 20px; transition: 0.3s; }
+        .btn { padding: 12px 24px; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; }
+        .btn-primary { background: #667eea; color: white; }
+        .form-group { margin-bottom: 20px; }
+        .form-group input { width: 100%; padding: 12px; border: 2px solid #e5e7eb; border-radius: 8px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header style="text-align: center; margin-bottom: 30px;">
+            <h1 style="color: #667eea;">📚 Library Management System</h1>
+            <span style="background: #f3f4f6; padding: 5px 15px; border-radius: 20px;">🏗️ Monolithic Architecture</span>
+        </header>
+
+        <button class="btn btn-primary" onclick="showAddModal()" style="margin-bottom: 20px;">➕ Add New Book</button>
+        <div id="book-list" class="book-grid"></div>
+    </div>
+
+    <div id="book-modal" class="modal">
+        <div class="modal-content">
+            <h2 id="modal-title" style="margin-bottom: 20px; color: #667eea;">จัดการข้อมูลหนังสือ</h2>
+            <form id="book-form" onsubmit="handleSubmit(event)">
+                <input type="hidden" id="book-id">
+                
+                <div class="form-group"><label>Title</label><input type="text" id="title" required></div>
+                <div class="form-group"><label>Author</label><input type="text" id="author" required></div>
+                <div class="form-group"><label>ISBN</label><input type="text" id="isbn" required></div>
+                
+                <div style="display: flex; gap: 10px;">
+                    <button type="submit" class="btn btn-primary" style="flex: 1;">💾 Save</button>
+                    <button type="button" class="btn" style="background: #6b7280; color: white; flex: 1;" onclick="closeModal()">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // ⚙️ Logic เชื่อมต่อข้อมูล (ยุบรวมจาก api.js และ app.js)
+
+        async function loadBooks() {
+            const res = await fetch('/api/books');
+            const data = await res.json();
+            const container = document.getElementById('book-list');
+            container.innerHTML = data.books.map(b => `
+                <div class="book-card">
+                    <h3>${b.title}</h3>
+                    <p>👤 ${b.author}</p>
+                    <p style="font-size: 12px; color: #9ca3af;">🔖 ISBN: ${b.isbn}</p>
+                    <div style="margin-top: 15px; display: flex; gap: 5px;">
+                        <button class="btn" style="background: #6b7280; color: white; flex: 1;" onclick="editBook(${b.id})">Edit</button>
+                        <button class="btn" style="background: #ef4444; color: white; flex: 1;" onclick="deleteBook(${b.id})">Delete</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function editBook(id) {
+            try {
+                const res = await fetch(`/api/books/${id}`);
+                const book = await res.json();
+
+                // ✅ เชื่อมต่อข้อมูลลง Input (แก้ Error null)
+                document.getElementById('book-id').value = book.id;
+                document.getElementById('title').value = book.title;
+                document.getElementById('author').value = book.author;
+                document.getElementById('isbn').value = book.isbn;
+
+                document.getElementById('modal-title').textContent = 'แก้ไขข้อมูลหนังสือ';
+                document.getElementById('book-modal').style.display = 'flex';
+            } catch (e) { Swal.fire('Error', 'ไม่พบข้อมูล', 'error'); }
+        }
+
+        async function handleSubmit(event) {
+            event.preventDefault();
+            const id = document.getElementById('book-id').value;
+            const data = {
+                title: document.getElementById('title').value,
+                author: document.getElementById('author').value,
+                isbn: document.getElementById('isbn').value
+            };
+            const method = id ? 'PUT' : 'POST';
+            const url = id ? `/api/books/${id}` : '/api/books';
+
+            await fetch(url, {
+                method: method,
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(data)
+            });
+            Swal.fire('สำเร็จ', 'บันทึกเรียบร้อยแล้ว', 'success');
+            closeModal();
+            loadBooks();
+        }
+
+        function closeModal() { document.getElementById('book-modal').style.display = 'none'; }
+        function showAddModal() { 
+            document.getElementById('book-form').reset();
+            document.getElementById('book-id').value = ''; 
+            document.getElementById('book-modal').style.display = 'flex'; 
+        }
+        async function deleteBook(id) {
+            if(confirm('ต้องการลบเล่มนี้?')) {
+                await fetch(`/api/books/${id}`, { method: 'DELETE' });
+                loadBooks();
+            }
+        }
+        loadBooks();
+    </script>
+</body>
+</html>
